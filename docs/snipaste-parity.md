@@ -19,7 +19,7 @@ of scope for the native GNOME extension.
 | Mosaic | Freehand brush strokes, shared preview/export mask |
 | Undo/redo | Annotation add/erase history |
 | Output | Copy PNG, save PNG/JPEG, native pin, default output, directory, filename, monitor-adaptive resolution and DPI |
-| Pins | Image-sized Shell actors, two-tone border texture, configurable opacity, drag, wheel zoom, right-click close |
+| Pins | Image-sized Shell actors, two-tone border texture, configurable opacity and limit (default 5), drag, wheel zoom, right-click close |
 | Settings | GSettings + Adwaita preferences; one button-recorded global shortcut per action; keyboard tool bindings removed |
 | Automation | `org.cosnip.Native` D-Bus interface |
 

@@ -170,6 +170,14 @@ export default class CosnipPreferences extends ExtensionPreferences {
       title: 'Zoom and close',
       subtitle: 'Scroll over a pin to zoom; right-click to close it',
     }));
+    const behavior = new Adw.PreferencesGroup({ title: 'Behavior' });
+    page.add(behavior);
+    behavior.add(this._intRow(
+      settings, 'max-pins', 'Maximum pins', 1, 50, ''));
+    behavior.add(new Adw.ActionRow({
+      title: 'Pin limit',
+      subtitle: 'When the limit is reached, the oldest pin closes first',
+    }));
     return page;
   }
 
@@ -190,7 +198,7 @@ export default class CosnipPreferences extends ExtensionPreferences {
     }));
     group.add(new Adw.ActionRow({
       title: 'Version',
-      subtitle: '2',
+      subtitle: '4',
     }));
     return page;
   }

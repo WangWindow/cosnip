@@ -22,10 +22,13 @@ portal screenshot permission, PipeWire, X11, or XWayland.
   annotations.
 - Input is handled by the overlay actor inside a `Main.pushModal()` grab, so it
   gets global pointer and keyboard focus across monitors.
-- Mosaic/blur/eraser use the same freehand stroke mask in preview and output.
+- Mosaic and eraser use the same freehand stroke mask in preview and output.
 - Text uses `St.Entry` while editing and Pango/Cairo for export.
 - Copy/save/pin composite the screenshot pixbuf and the same annotation renderer
-  into a Cairo surface at the selected monitor's native scale. PNG and JPEG saves carry matching DPI metadata (96 × monitor scale).
+  into an RGB Cairo surface at the selected monitor's native scale. PNG and JPEG
+  saves carry matching DPI metadata (96 × monitor scale).
+- Copy and save both encode asynchronously. Copy keeps the PNG in memory instead
+  of writing a temporary file.
 - Text editing raises the compositor input panel above the screenshot overlay so
   IME candidate windows remain visible.
 
@@ -33,12 +36,14 @@ portal screenshot permission, PipeWire, X11, or XWayland.
 
 Pins are `St.ImageContent` actors added to the Shell chrome. They use native
 RGBA textures, stay above normal windows, and never pass through X11/XWayland.
+The pin limit defaults to 5 and is configurable; creating another pin closes the
+oldest one. The global scroll handler is only connected while pins exist.
 
 ## Configuration
 
 Settings live in `org.gnome.shell.extensions.cosnip` (GSettings). The
 `gnome-extensions prefs cosnip@choco2233` window edits shortcuts, snip
-behavior, output behavior, and pin opacity.
+behavior, output behavior, pin opacity, and the pin limit.
 
 ## Automation
 

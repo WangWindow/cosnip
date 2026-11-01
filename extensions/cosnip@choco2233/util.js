@@ -6,15 +6,6 @@ import Cogl from 'gi://Cogl';
 import St from 'gi://St';
 import cairo from 'cairo';
 
-export function tempPath(suffix = '.png') {
-  const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'cosnip']);
-  GLib.mkdir_with_parents(dir, 0o700);
-  return GLib.build_filenamev([
-    dir,
-    `cosnip-${GLib.get_monotonic_time()}-${Math.floor(Math.random() * 100000)}${suffix}`,
-  ]);
-}
-
 function opaquePixbuf(pixbuf) {
   if (!pixbuf.get_has_alpha())
     return pixbuf;
@@ -49,26 +40,30 @@ function saveOptions(dpi, format) {
   return { type: jpeg ? 'jpeg' : 'png', keys, values };
 }
 
+function savePixbufToStream(pixbuf, stream, dpi, format) {
+  const { type, keys, values } = saveOptions(dpi, format);
+  return new Promise((resolve, reject) => {
+    pixbuf.save_to_streamv_async(stream, type, keys, values, null,
+      (_source, result) => {
+        try {
+          GdkPixbuf.Pixbuf.save_to_stream_finish(result);
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      });
+  });
+}
+
 export async function saveSurface(surface, path, dpi = 0, format = 'png') {
   const file = Gio.File.new_for_path(path);
   const parent = file.get_parent();
   if (parent && !parent.query_exists(null))
     parent.make_directory_with_parents(null);
   const pixbuf = opaquePixbuf(surfaceToPixbuf(surface));
-  const { type, keys, values } = saveOptions(dpi, format);
   const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
   try {
-    await new Promise((resolve, reject) => {
-      pixbuf.save_to_streamv_async(stream, type, keys, values, null,
-        (_source, result) => {
-          try {
-            GdkPixbuf.Pixbuf.save_to_stream_finish(result);
-            resolve();
-          } catch (error) {
-            reject(error);
-          }
-        });
-    });
+    await savePixbufToStream(pixbuf, stream, dpi, format);
     stream.close(null);
   } catch (error) {
     stream.close(null);
@@ -77,25 +72,12 @@ export async function saveSurface(surface, path, dpi = 0, format = 'png') {
   }
 }
 
-function saveSurfaceSync(surface, path, dpi = 0, format = 'png') {
-  const file = Gio.File.new_for_path(path);
-  const parent = file.get_parent();
-  if (parent && !parent.query_exists(null))
-    parent.make_directory_with_parents(null);
+export async function surfaceToPngBytes(surface, dpi = 0) {
   const pixbuf = opaquePixbuf(surfaceToPixbuf(surface));
-  const { type, keys, values } = saveOptions(dpi, format);
-  pixbuf.savev(path, type, keys, values);
-}
-
-export function surfaceToPngBytes(surface, dpi = 0) {
-  const path = tempPath();
-  try {
-    saveSurfaceSync(surface, path, dpi);
-    const [bytes] = Gio.File.new_for_path(path).load_bytes(null);
-    return bytes;
-  } finally {
-    GLib.unlink(path);
-  }
+  const stream = Gio.MemoryOutputStream.new_resizable();
+  await savePixbufToStream(pixbuf, stream, dpi, 'png');
+  stream.close(null);
+  return stream.steal_as_bytes();
 }
 
 export function surfaceToPixbuf(surface) {
@@ -103,8 +85,8 @@ export function surfaceToPixbuf(surface) {
     surface, 0, 0, surface.getWidth(), surface.getHeight());
 }
 
-export function copySurfaceToClipboard(surface, dpi = 0) {
-  const bytes = surfaceToPngBytes(surface, dpi);
+export async function copySurfaceToClipboard(surface, dpi = 0) {
+  const bytes = await surfaceToPngBytes(surface, dpi);
   St.Clipboard.get_default().set_content(
     St.ClipboardType.CLIPBOARD, 'image/png', bytes);
 }

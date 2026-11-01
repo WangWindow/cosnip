@@ -21,11 +21,13 @@ The previous Rust application remains available at tag
 - **Multiline text** with GNOME input-method support. `Enter` inserts a newline,
   `Ctrl+Enter` commits, and clicking outside commits.
 - **Pins**: paste clipboard images with `F3`, then drag, wheel-zoom, and
-  right-click to close.
+  right-click to close. The pin limit is configurable (default 5); the oldest
+  pin closes first.
 - **Flexible output**: copy, save as PNG or JPEG, or pin directly.
 - **Scale-aware images**: output uses the selected monitor's native resolution
   with matching DPI metadata, including mixed-DPI desktops.
-- **Non-blocking saves** with a notification that opens the containing folder.
+- **Non-blocking copy and saves**, with a save notification that opens the
+  containing folder.
 - **Optional save-on-copy** to write the image while copying it.
 - **No tray icon or panel menu.** Configure shortcuts and options in
   preferences, or drive the extension over D-Bus.
@@ -92,7 +94,7 @@ records the matching logical DPI (`96 × monitor scale`: 96 at 100%, 120 at 125%
 192 at 200%).
 
 Mixed-DPI desktops capture lower-scale monitors at their native resolution
-instead of upscaling the stage texture. Saving and encoding run asynchronously,
+instead of upscaling the stage texture. Copying and saving encode asynchronously,
 so the Shell UI stays responsive. The save notification can open the folder
 containing the image. Enable **Save image when copying** in preferences to write
 the image to disk while copying it to the clipboard.
@@ -103,6 +105,7 @@ Defaults:
 - Filename: `Cosnip_%Y-%m-%d_%H-%M-%S.png`
 - Format: PNG
 - Save-on-copy: off
+- Maximum pins: 5 (the oldest pin closes first)
 
 ## D-Bus
 
@@ -125,7 +128,8 @@ python3 extensions/tests/headless.py --hidpi   # 200% scaling
 ```
 
 The tests require GNOME Shell, GJS, and GTK4. They cover capture pixels, DPI
-metadata, annotations, text input, pins, PNG/JPEG saving, and save retries.
+metadata, annotations, text input, pins and their limit, PNG/JPEG saving, and
+save retries.
 
 ## Documentation
 

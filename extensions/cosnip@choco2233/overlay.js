@@ -54,6 +54,8 @@ export class NativeOverlay {
     this._onPin = options.onPin;
     this._selectionPixbuf = null;
     this._selectionPixbufRect = null;
+    this._selectionPixbufScale = null;
+    this._selectionPixbufSelection = null;
     this._selectionCapturePromise = null;
     this._captureGeneration = 0;
     this._annotations = [];
@@ -352,6 +354,8 @@ export class NativeOverlay {
       this._captureGeneration++;
       this._selectionPixbuf = null;
       this._selectionPixbufRect = null;
+      this._selectionPixbufScale = null;
+      this._selectionPixbufSelection = null;
       this._selectionCapturePromise = null;
       return;
     }
@@ -363,15 +367,39 @@ export class NativeOverlay {
     if (!selection)
       return;
     const generation = ++this._captureGeneration;
-    const pixels = this._pixelRect(selection, this._scale);
-    const texture = this._content.get_texture();
-    const stream = Gio.MemoryOutputStream.new_resizable();
-    const cursorTexture = this._showCursor && this._cursorContent
-      ? this._cursorContent.get_texture()
-      : null;
-    const cursorX = this._cursorPoint ? this._cursorPoint.x * this._scale : 0;
-    const cursorY = this._cursorPoint ? this._cursorPoint.y * this._scale : 0;
     try {
+      // Prefer the monitor's native capture for a selection that fits on a
+      // lower-scale monitor. It avoids a large upscaled stage crop and keeps
+      // the magnifier, eraser, and mosaic previews pixel-accurate.
+      const native = await this._nativeSelection();
+      if (this._closed || generation !== this._captureGeneration)
+        return;
+      if (native) {
+        this._selectionPixbuf = native.pixbuf;
+        this._selectionPixbufRect = {
+          x: native.origin.x,
+          y: native.origin.y,
+          w: native.pixbuf.get_width() / native.scale,
+          h: native.pixbuf.get_height() / native.scale,
+        };
+        this._selectionPixbufScale = native.scale;
+        this._selectionPixbufSelection = { ...selection };
+        this._selectionCapturePromise = null;
+        this._repaint();
+        log(`cosnip: native selection pixels ` +
+          `${native.pixbuf.get_width()}x${native.pixbuf.get_height()} ` +
+          `at ${native.scale}x`);
+        return;
+      }
+
+      const pixels = this._pixelRect(selection, this._scale);
+      const texture = this._content.get_texture();
+      const stream = Gio.MemoryOutputStream.new_resizable();
+      const cursorTexture = this._showCursor && this._cursorContent
+        ? this._cursorContent.get_texture()
+        : null;
+      const cursorX = this._cursorPoint ? this._cursorPoint.x * this._scale : 0;
+      const cursorY = this._cursorPoint ? this._cursorPoint.y * this._scale : 0;
       const pixbuf = await Shell.Screenshot.composite_to_stream(
         texture,
         pixels.x,
@@ -387,11 +415,12 @@ export class NativeOverlay {
       this._selectionPixbuf = pixbuf;
       this._selectionPixbufRect =
         this._logicalPixelRect(selection, this._scale);
+      this._selectionPixbufScale = this._scale;
+      this._selectionPixbufSelection = { ...selection };
       this._selectionCapturePromise = null;
       this._repaint();
       log(`cosnip: selection pixels ${pixbuf.get_width()}x${pixbuf.get_height()}`);
     } catch (error) {
-      stream.close(null);
       if (generation === this._captureGeneration)
         this._selectionCapturePromise = null;
       logError(error, 'cosnip: cannot capture selection pixels');
@@ -402,15 +431,14 @@ export class NativeOverlay {
     if (!this._selection)
       return false;
     const selection = this._selection;
-    const expected = this._logicalPixelRect(selection, this._scale);
     if (this._selectionCapturePromise)
       await this._selectionCapturePromise;
     if (!this._selectionPixbuf ||
-      !sameRect(this._selectionPixbufRect, expected)) {
+      !sameRect(this._selectionPixbufSelection, selection)) {
       await this._captureSelectionPixbuf();
     }
     return !this._closed && this._selection === selection &&
-      sameRect(this._selectionPixbufRect, expected) &&
+      sameRect(this._selectionPixbufSelection, selection) &&
       Boolean(this._selectionPixbuf);
   }
 
@@ -512,6 +540,8 @@ export class NativeOverlay {
         this._showCursor = visible;
         this._selectionPixbuf = null;
         this._selectionPixbufRect = null;
+        this._selectionPixbufScale = null;
+        this._selectionPixbufSelection = null;
         this._refreshSelectionPixbuf();
       },
       onHover: (label, button) => this._showTooltip(label, button),
@@ -716,6 +746,7 @@ export class NativeOverlay {
     const cell = Math.max(2, this._magnifierZoom);
     const box = size * cell;
     const origin = this._selectionPixbufRect ?? { x: 0, y: 0 };
+    const scale = this._selectionPixbufScale ?? this._scale;
     const x = 4;
     const y = 4;
 
@@ -724,9 +755,9 @@ export class NativeOverlay {
     cr.fill();
     for (let gy = 0; gy < size; gy++) {
       for (let gx = 0; gx < size; gx++) {
-        const sx = Math.round((this._pointerPos.x - origin.x) * this._scale) +
+        const sx = Math.round((this._pointerPos.x - origin.x) * scale) +
           gx - radius;
-        const sy = Math.round((this._pointerPos.y - origin.y) * this._scale) +
+        const sy = Math.round((this._pointerPos.y - origin.y) * scale) +
           gy - radius;
         const pixel = pixbufPixel(this._selectionPixbuf, sx, sy);
         cr.setSourceRGBA(
@@ -756,8 +787,8 @@ export class NativeOverlay {
       const py = Math.round(this._pointerPos.y);
       const pixel = pixbufPixel(
         this._selectionPixbuf,
-        Math.round((px - origin.x) * this._scale),
-        Math.round((py - origin.y) * this._scale));
+        Math.round((px - origin.x) * scale),
+        Math.round((py - origin.y) * scale));
       const text = `${px}, ${py}  #${pixel[0].toString(16).padStart(2, '0')}` +
         `${pixel[1].toString(16).padStart(2, '0')}` +
         `${pixel[2].toString(16).padStart(2, '0')}`;
@@ -787,7 +818,7 @@ export class NativeOverlay {
     drawAnnotations(cr, annotations, {
       sourcePixbuf: this._selectionPixbuf,
       sourceOrigin: this._selectionPixbufRect ?? this._selection,
-      deviceScale: this._scale,
+      deviceScale: this._selectionPixbufScale ?? this._scale,
     });
     cr.restore();
   }
@@ -1583,14 +1614,16 @@ export class NativeOverlay {
     const outputPixels = native
       ? { w: native.width, h: native.height }
       : this._pixelRect(this._selection, outputScale);
+    // RGB24 avoids an RGBA output copy and the manual alpha removal in util.js.
     const surface = new cairo.ImageSurface(
-      cairo.Format.ARGB32, outputPixels.w, outputPixels.h);
+      cairo.Format.RGB24, outputPixels.w, outputPixels.h);
     const cr = new cairo.Context(surface);
+    const sourceScale = this._selectionPixbufScale ?? this._scale;
     if (native) {
       paintPixbuf(cr, native.pixbuf, 0, 0, 1);
     } else {
       paintPixbuf(cr, this._selectionPixbuf, 0, 0,
-        outputScale / this._scale, cairo.Filter.BEST);
+        outputScale / sourceScale, cairo.Filter.BEST);
     }
     cr.save();
     cr.scale(outputScale, outputScale);
@@ -1598,7 +1631,7 @@ export class NativeOverlay {
     drawAnnotations(cr, this._annotations, {
       sourcePixbuf: native?.pixbuf ?? this._selectionPixbuf,
       sourceOrigin: native?.origin ?? (this._selectionPixbufRect ?? sel),
-      deviceScale: native?.scale ?? this._scale,
+      deviceScale: native?.scale ?? sourceScale,
     });
     cr.restore();
     return surface;
@@ -1640,7 +1673,13 @@ export class NativeOverlay {
     const surface = await this._renderSelection();
     if (!surface)
       return;
-    copySurfaceToClipboard(surface, this._selectionDpi());
+    try {
+      await copySurfaceToClipboard(surface, this._selectionDpi());
+    } catch (error) {
+      log(`cosnip: copy failed (error ${error.code ?? 'unknown'})`);
+      this._notify('Copy failed; see log');
+      return;
+    }
     if (this._settings.get_boolean('save-on-copy')) {
       try {
         const path = await this._saveSurfaceToDisk(surface);

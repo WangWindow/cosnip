@@ -56,5 +56,10 @@
       <range min="10" max="100"/>
       <summary>Default pin opacity</summary>
     </key>
+    <key name="max-pins" type="i">
+      <default>5</default>
+      <range min="1" max="50"/>
+      <summary>Maximum number of pins; the oldest pin is closed first</summary>
+    </key>
   </schema>
 </schemalist>

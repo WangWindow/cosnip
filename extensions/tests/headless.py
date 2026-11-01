@@ -343,6 +343,35 @@ def session(root):
         run("gsettings", "--schemadir", str(schema), "set", schema_id,
             "save-on-copy", "false", capture_output=True)
 
+        set_preference("max-pins", 1)
+        time.sleep(0.4)
+        count = int(re.search(r"uint32\s+(\d+)", native("Count")).group(1))
+        configured = run(
+            "gsettings", "--schemadir", str(schema), "get", schema_id,
+            "max-pins", capture_output=True).stdout.strip()
+        assert count == 1, \
+            f"lowering the pin limit did not trim existing pins: {count=} {configured=}"
+
+        def create_pin(x, y, width, height):
+            native("Snip")
+            time.sleep(0.4)
+            native("SetSelection", x, y, width, height)
+            time.sleep(0.3)
+            native("PinSelection")
+            time.sleep(0.8)
+
+        create_pin(400, 300, 160, 120)
+        pins = state("Pins")
+        assert len(pins) == 1 and pins[0]["x"] == 400 and pins[0]["y"] == 300, \
+            f"pin limit did not replace the oldest pin: {pins}"
+        create_pin(500, 380, 120, 100)
+        pins = state("Pins")
+        assert len(pins) == 1 and pins[0]["x"] == 500 and pins[0]["y"] == 380, \
+            f"pin limit did not keep the newest pin: {pins}"
+        print("pin limit: configured cap and oldest-first replacement verified",
+              flush=True)
+        set_preference("max-pins", 5)
+
         blocked = root / "not-a-directory"
         blocked.write_text("occupied")
         set_preference("save-dir", str(blocked))

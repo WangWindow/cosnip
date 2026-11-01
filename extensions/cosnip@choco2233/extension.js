@@ -159,7 +159,7 @@ class NativeService {
   }
 
   Ping() {
-    return 'cosnip-native/8';
+    return 'cosnip-native/9';
   }
 
   Count() {

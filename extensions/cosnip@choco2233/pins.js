@@ -18,12 +18,12 @@ export class PinManager {
     this._pins = new Map();
     this._lastWheelEvent = null;
     this._nextId = 1;
-    this._stageScrollId = global.stage.connect(
-      'captured-event', (_actor, event) => {
-        if (event.type() !== Clutter.EventType.SCROLL)
-          return Clutter.EVENT_PROPAGATE;
-        return this._onStageScroll(event);
-      });
+    this._stageScrollId = 0;
+    this._maxPinsId = settings.connect('changed::max-pins', () => {
+      const maxPins = Math.max(1, this._settings.get_int('max-pins'));
+      if (this._trimToLimit())
+        log(`cosnip: pin limit ${maxPins} reached; closed the oldest pin`);
+    });
   }
 
   get count() {
@@ -45,6 +45,9 @@ export class PinManager {
   }
 
   createFromPixbuf(pixbuf, x, y, width, height) {
+    const maxPins = Math.max(1, this._settings.get_int('max-pins'));
+    if (this._trimToLimit(maxPins - 1))
+      log(`cosnip: pin limit ${maxPins} reached; closed the oldest pin`);
     width = Math.max(1, Math.round(width));
     height = Math.max(1, Math.round(height));
     const content = pixbufToImageContent(
@@ -124,6 +127,7 @@ export class PinManager {
     });
 
     this._pins.set(id, pin);
+    this._connectStageScroll();
     Main.layoutManager.addTopChrome(actor);
     const uiGroup = Main.layoutManager.uiGroup;
     const overlayGroup = Main.layoutManager.screenshotUIGroup;
@@ -148,6 +152,34 @@ export class PinManager {
     const width = pixbuf.get_width() / scale;
     const height = pixbuf.get_height() / scale;
     return this.createFromPixbuf(pixbuf, x, y, width, height);
+  }
+
+  _connectStageScroll() {
+    if (this._stageScrollId)
+      return;
+    this._stageScrollId = global.stage.connect(
+      'captured-event', (_actor, event) => {
+        if (event.type() !== Clutter.EventType.SCROLL)
+          return Clutter.EVENT_PROPAGATE;
+        return this._onStageScroll(event);
+      });
+  }
+
+  _disconnectStageScroll() {
+    if (!this._stageScrollId)
+      return;
+    global.stage.disconnect(this._stageScrollId);
+    this._stageScrollId = 0;
+  }
+
+  _trimToLimit(limit = null) {
+    const maxPins = limit ?? Math.max(1, this._settings.get_int('max-pins'));
+    let removed = false;
+    while (this._pins.size > maxPins) {
+      this.remove(this._pins.keys().next().value);
+      removed = true;
+    }
+    return removed;
   }
 
   _onStageScroll(event) {
@@ -231,6 +263,8 @@ export class PinManager {
     if (this._lastWheelEvent?.pin === pin)
       this._lastWheelEvent = null;
     this._pins.delete(id);
+    if (this._pins.size === 0)
+      this._disconnectStageScroll();
     Main.layoutManager.removeChrome(pin.actor);
     pin.actor.destroy();
     pin.content.run_dispose?.();
@@ -243,9 +277,10 @@ export class PinManager {
 
   destroy() {
     this.clear();
-    if (this._stageScrollId) {
-      global.stage.disconnect(this._stageScrollId);
-      this._stageScrollId = 0;
+    this._disconnectStageScroll();
+    if (this._maxPinsId) {
+      this._settings.disconnect(this._maxPinsId);
+      this._maxPinsId = 0;
     }
   }
 

@@ -4,5 +4,5 @@
   "description": "Native GNOME screenshot, annotation, and pin tool. Captures and renders inside the Shell, so overlays and pins stay sharp on scaled displays.",
   "shell-version": ["50", "51"],
   "settings-schema": "org.gnome.shell.extensions.cosnip",
-  "version": 3
+  "version": 4
 }

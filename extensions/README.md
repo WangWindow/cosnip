@@ -29,6 +29,7 @@ metadata, so mixed-DPI desktops do not force a 200% image for a 125% display.
   eraser, cursor toggle, cancel, pin, save, copy
 - Lucide icons and St widgets; Adwaita/GTK4 preferences
 - Native pins with border texture, opacity, drag, wheel zoom, and right-click close
+- Configurable pin limit (default 5); the oldest pin closes first
 - Toolbar-only tool switching (no keyboard tool bindings)
 - Preset color cycling with a fixed annotation width
 - Direct pixel eraser with undo/redo
@@ -52,9 +53,10 @@ overlay while the text entry is active.
 
 The Output preferences offer PNG (lossless) and JPEG (smaller, fixed quality
 90). Both formats use the selected monitor's native scale and matching DPI
-metadata. No external encoder or libvips install is required. **Save image when
-copying** optionally writes the image while copying it to the clipboard. Save
-notifications can open the destination folder.
+metadata. No external encoder or libvips install is required. Copying and
+saving encode asynchronously, so large PNGs do not block the Shell. **Save image
+when copying** optionally writes the image while copying it to the clipboard.
+Save notifications can open the destination folder.
 
 ## Annotation controls
 
@@ -114,9 +116,9 @@ Other methods: `Paste`, `Ping`, `Count`, `CaptureArea`, `SnipArea`.
 
 Run `python3 extensions/tests/headless.py` to exercise capture pixels at 100%
 and 125%, PNG/JPEG output, DPI metadata, annotation previews, the direct pixel
-eraser, multiline text input, and pin scrolling in a private GNOME Shell and
-D-Bus session. Add `--hidpi` to test 200% scaling. The tests require GNOME Shell,
-GJS and GTK4.
+eraser, multiline text input, pin scrolling and limits in a private GNOME Shell
+and D-Bus session. Add `--hidpi` to test 200% scaling. The tests require GNOME
+Shell, GJS and GTK4.
 
 ## Legacy standalone app
 

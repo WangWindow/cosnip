@@ -20,6 +20,7 @@ const settings = new Gio.Settings({ settings_schema: schema });
 const prefs = Object.create(Preferences.prototype);
 const window = new Adw.PreferencesWindow();
 const page = prefs._outputPage(settings, window);
+const pinPage = prefs._pinPage(settings);
 
 function findByTitle(root, title) {
   if (typeof root.get_title === 'function' && root.get_title() === title)
@@ -40,8 +41,11 @@ function assert(condition, message) {
 const format = findByTitle(page, 'Image format');
 const quality = findByTitle(page, 'Near-lossless quality');
 const saveOnCopy = findByTitle(page, 'Save image when copying');
+const maxPins = findByTitle(pinPage, 'Maximum pins');
 assert(format && !quality, 'PNG/JPEG format control is missing or obsolete quality remains');
 assert(saveOnCopy, 'save-on-copy control is missing');
+assert(maxPins, 'maximum pin count control is missing');
+assert(settings.get_int('max-pins') === 5, 'maximum pin count must default to 5');
 assert(format.selected === 0, 'PNG must be the default format');
 format.selected = 1;
 assert(settings.get_enum('save-format') === 1, 'JPEG selection did not persist');
@@ -49,5 +53,7 @@ settings.set_enum('save-format', 0);
 assert(format.selected === 0, 'external format change was not reflected');
 saveOnCopy.active = true;
 assert(settings.get_boolean('save-on-copy'), 'save-on-copy change did not persist');
+maxPins.value = 2;
+assert(settings.get_int('max-pins') === 2, 'maximum pin count change did not persist');
 window.destroy();
-print('Output preferences: PNG/JPEG format control verified');
+print('Preferences: output format, save-on-copy, and pin limit verified');
