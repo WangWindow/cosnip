@@ -475,6 +475,7 @@ export default class CosnipExtension extends Extension {
         geometry.width, geometry.height, stream, (_shot, result) => {
           try {
             screenshot.screenshot_area_finish(result);
+            stream.close(null);
             resolve(stream.steal_as_bytes());
           } catch (_error) {
             resolve(null);

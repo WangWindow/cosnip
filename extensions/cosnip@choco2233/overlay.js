@@ -1574,9 +1574,20 @@ export class NativeOverlay {
           selection.x + selection.w > geometry.x + geometry.width + 0.01 ||
           selection.y + selection.h > geometry.y + geometry.height + 0.01)
         continue;
+      const expectedWidth = Math.round(geometry.width * scale);
+      const expectedHeight = Math.round(geometry.height * scale);
       const pixbuf = await monitor.pixbuf;
       if (!pixbuf)
         continue;
+      if (Math.abs(pixbuf.get_width() - expectedWidth) > 1 ||
+          Math.abs(pixbuf.get_height() - expectedHeight) > 1) {
+        log(`cosnip: native monitor capture is ` +
+          `${pixbuf.get_width()}x${pixbuf.get_height()}, expected ` +
+          `${expectedWidth}x${expectedHeight}; using the stage crop`);
+        continue;
+      }
+      log(`cosnip: native monitor pixels ` +
+        `${pixbuf.get_width()}x${pixbuf.get_height()} at ${scale}x`);
       const left = Math.round((selection.x - geometry.x) * scale);
       const top = Math.round((selection.y - geometry.y) * scale);
       const right = Math.round(
